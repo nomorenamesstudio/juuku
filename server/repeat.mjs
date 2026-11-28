@@ -23,3 +23,24 @@ export function repeatAtEnd(mode, state) {
   if (Number(status.position ?? 0) > 2) return null;
   return mode === 'one' ? last : 0;
 }
+
+/**
+ * A finished queue is a *state*, and mpv dying mid-track produces it for a moment too:
+ * Navidrome can double-start a track, the extra player is quit, and the state reads
+ * `playing=false, last index, position 0` for one tick — which would restart a track
+ * that had just begun. Two observations in a row is the difference between an end and a
+ * hiccup.
+ */
+export function createEndWatcher(confirmations = 2) {
+  let seen = 0;
+  return (index) => {
+    if (index === null) {
+      seen = 0;
+      return null;
+    }
+    seen += 1;
+    if (seen < confirmations) return null;
+    seen = 0;
+    return index;
+  };
+}

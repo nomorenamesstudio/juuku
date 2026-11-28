@@ -7,8 +7,10 @@ Newest first. Tags: **Feature**, **Fix**, **Break**.
 `package.json` and the `v*` tag move together: a fix bumps the patch, a feature the
 minor, and the tag is what CI builds the published image from.
 
-## Unreleased
+## v0.9.6 — 2026-11-28
 
+- **Feature** — an album names the artist on the tracks that aren't the album artist's: every track of a compilation, and a guest track ("Daft Punk feat. Robyn") on an ordinary album. Tracks by the album artist stay one line.
+- **Fix** — repeat no longer restarts a track that has just begun. When Navidrome double-starts a track and the extra player is quit, the state looks like a finished queue for one tick; the server now waits to see the end twice before looping.
 - **Fix** — The README's FAQ is the landing page's FAQ now, word for word and in the
   same order; the README-only questions (HTTPS, where settings live, running without
   Docker, the API) moved to a short "Good to know" list under Quick start. "How it

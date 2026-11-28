@@ -35,6 +35,10 @@ export function AlbumView({ id, jbox }: { id: string; jbox: Jukebox }) {
     album?.discTitles?.find((entry) => entry.disc === disc)?.title ?? '';
   const discOf = (song: Song) => song.disc ?? 1;
 
+  // only a track whose artist isn't the album's (a compilation, a guest) names it; the
+  // album artist on every row would be repetition
+  const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
+
   return (
     <div className="view album-view">
       {art ? (
@@ -111,7 +115,7 @@ export function AlbumView({ id, jbox }: { id: string; jbox: Jukebox }) {
           <SongRow
             song={song}
             number={song.track ?? index + 1}
-            subtitle={null}
+            subtitle={same(song.artist, album?.artist) ? null : song.artist}
             active={jbox.current?.id === song.id}
             playing={jbox.status?.playing}
             onPlay={() => jbox.playFrom(songs, index)}

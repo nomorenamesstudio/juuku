@@ -9,7 +9,7 @@ import { getProfile, putProfile } from './store.mjs';
 import { jsonWrites } from './json-writes.mjs';
 import { albumThatPlayed, bump, queueStillOurs, resolvePlaylist } from './recent.mjs';
 import { updateInfo } from './version.mjs';
-import { REPEAT_MODES, repeatAtEnd } from './repeat.mjs';
+import { REPEAT_MODES, createEndWatcher, repeatAtEnd } from './repeat.mjs';
 import { createScrobbler } from './scrobble.mjs';
 import { isVolumeReset, lastVolume, loadVolume, rememberVolume, shouldAdopt } from './volume.mjs';
 import { dropDeadSockets, livePlayers, quitPlayers, socketReport, socketsShared } from './player.mjs';
@@ -723,7 +723,8 @@ setInterval(() => {
   readState()
     .then((state) => {
       scrobbler.observe(state);
-      const index = repeatAtEnd(repeatMode, state);
+      // two sightings: a player that dies mid-track reports the same shape for one tick
+      const index = endWatcher(repeatAtEnd(repeatMode, state));
       if (index !== null && Date.now() - lastRepeatAt > REPEAT_COOLDOWN_MS) void loopQueue(index);
     })
     .catch(() => {
@@ -734,6 +735,7 @@ setInterval(() => {
 /** one restart per end, however many ticks look at it */
 const REPEAT_COOLDOWN_MS = 10_000;
 let lastRepeatAt = 0;
+const endWatcher = createEndWatcher();
 
 /** Back to the top of the queue: the same skip-then-start the client sends. */
 async function loopQueue(index) {
