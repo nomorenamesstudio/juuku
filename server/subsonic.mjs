@@ -7,6 +7,8 @@ const config = {
   url: (process.env.NAVIDROME_URL ?? 'http://127.0.0.1:4533').replace(/\/+$/, ''),
   user: process.env.NAVIDROME_USER ?? 'admin',
   password: process.env.NAVIDROME_PASSWORD ?? 'juuku',
+  // takes precedence over user and password; an empty value counts as unset
+  apiKey: (process.env.NAVIDROME_API_KEY ?? '').trim(),
 };
 
 export class ApiError extends Error {
@@ -17,7 +19,9 @@ export class ApiError extends Error {
 }
 
 // Salted token auth: the password never travels, only md5(password + salt).
+// An API key names its account by itself, and the server refuses it next to a `u`.
 function authParams() {
+  if (config.apiKey) return { apiKey: config.apiKey, v: API_VERSION, c: CLIENT, f: 'json' };
   const salt = randomBytes(8).toString('hex');
   const token = createHash('md5').update(config.password + salt).digest('hex');
   return { u: config.user, t: token, s: salt, v: API_VERSION, c: CLIENT, f: 'json' };
@@ -61,7 +65,8 @@ export async function call(endpoint, params = {}, options = {}) {
   if (!body || body.status !== 'ok') {
     const detail = body?.error;
     throw new ApiError(
-      detail?.code === 40 ? 401 : 502,
+      // 40: wrong username or password, 44: invalid API key
+      detail?.code === 40 || detail?.code === 44 ? 401 : 502,
       detail ? `${endpoint}: ${detail.message} (code ${detail.code})` : `${endpoint}: ${text.slice(0, 200)}`,
     );
   }
@@ -88,8 +93,11 @@ export async function binary(endpoint, params) {
  * Subsonic never returns a total, but Navidrome's own API puts it in X-Total-Count.
  * Only the album total is worth it: its artist count includes every credit row
  * (827 on the main library) while the Subsonic artist list shows 73.
+ *
+ * That API only takes a password sign-in, so there is no total with an API key.
  */
 export async function nativeTotal(resource) {
+  if (config.apiKey) return null;
   const login = await fetch(`${config.url}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -107,6 +115,16 @@ export async function nativeTotal(resource) {
   return Number.isFinite(total) && total >= 0 ? total : null;
 }
 
-export function serverInfo() {
-  return { url: config.url, user: config.user };
+let keyOwner = null;
+
+/** The account Juuku acts as. With an API key only the server knows whose it is. */
+async function accountName() {
+  if (!config.apiKey) return config.user;
+  keyOwner ??= (await call('tokenInfo')).tokenInfo?.username ?? null;
+  if (!keyOwner) throw new ApiError(502, 'Navidrome did not say which account NAVIDROME_API_KEY belongs to');
+  return keyOwner;
+}
+
+export async function serverInfo() {
+  return { url: config.url, user: await accountName() };
 }

@@ -44,6 +44,7 @@ Configuration is environment only — nothing is baked into the image:
 | `NAVIDROME_URL` | base URL of the Navidrome to drive, e.g. `http://navidrome:4533` |
 | `NAVIDROME_USER` | the Navidrome account Juuku signs in as — **it has to be an admin**, see below |
 | `NAVIDROME_PASSWORD` | that user's password |
+| `NAVIDROME_API_KEY` | optional, replaces user and password: an API key of that account, see below |
 | `HOST` / `PORT` | bind address and port inside the container (`0.0.0.0:3101`) |
 | `JUUKU_PASSWORD` | optional shared password; unset means no login at all |
 | `JUUKU_TRUST_PROXY` | only when a proxy is in front: a hop count (`1`) or `loopback`. See below |
@@ -68,6 +69,19 @@ docker exec navidrome /app/navidrome user edit --user <user> --set-admin
 Juuku is fine with either — the account only needs to browse, play and manage its
 own playlists. Use a dedicated account either way, and keep its password in
 `deploy/.env` on the host (mode 600) and nowhere else.
+
+### An API key instead of the password
+
+Where Navidrome supports OpenSubsonic API keys, `NAVIDROME_API_KEY` replaces
+`NAVIDROME_USER` and `NAVIDROME_PASSWORD`, which are ignored when it is set. Create the
+key in Navidrome while signed in as the account Juuku should use. It can be revoked on
+its own, without changing that account's password. `Jukebox.AdminOnly` applies to the
+key's account in the same way.
+
+The one difference in the app: the album total in the library is not shown, because
+Navidrome only gives it out after a password sign-in.
+
+### mpv and the sound card
 
 Navidrome also needs `mpv` (the official image ships it) and the sound card. In
 compose that means `ND_JUKEBOX_ENABLED=true`, `devices: ["/dev/snd:/dev/snd"]` and

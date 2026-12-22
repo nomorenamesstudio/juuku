@@ -70,6 +70,7 @@ docker run -d --name juuku -p 3101:3101 --read-only --cap-drop ALL \
 | `NAVIDROME_URL` | the Navidrome that plays the music, e.g. `http://navidrome:4533` |
 | `NAVIDROME_USER` | the Navidrome account Juuku signs in as |
 | `NAVIDROME_PASSWORD` | **that** account's password. Server-side only, never sent to the browser |
+| `NAVIDROME_API_KEY` | optional, instead of the two above: an API key of that account |
 | `JUUKU_PASSWORD` | optional lock on Juuku itself. Unset means no login at all (the LAN default) |
 | `JUUKU_TRUST_PROXY` | only behind a reverse proxy: a hop count (`1`) or `loopback` |
 

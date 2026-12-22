@@ -46,7 +46,7 @@ const JUKEBOX_OFF =
 
 // Navidrome only lets admins drive the jukebox, whatever the docs suggest.
 const JUKEBOX_NOT_ADMIN =
-  'Navidrome only lets admin accounts drive the jukebox, so the user Juuku signs in as (NAVIDROME_USER) needs to be an admin: navidrome user edit --username <user> --set-admin.';
+  'Navidrome only lets admin accounts drive the jukebox, so the user Juuku signs in as (NAVIDROME_USER, or the owner of NAVIDROME_API_KEY) needs to be an admin: navidrome user edit --username <user> --set-admin.';
 
 const wrap = (handler) => (req, res) => handler(req, res).catch((err) => fail(res, err));
 
@@ -189,7 +189,7 @@ app.get('/api/health', wrap(async (_req, res) => {
   );
   res.json({
     ok: true,
-    ...serverInfo(),
+    ...(await serverInfo()),
     navidrome: (ping.serverVersion ?? ping.version).split(' ')[0],
     apiVersion: ping.version,
     jukebox,
@@ -500,11 +500,11 @@ setInterval(() => {
 
 // preferences belong to the Navidrome account, not to one browser
 app.get('/api/prefs', wrap(async (_req, res) => {
-  res.json({ prefs: await getProfile(serverInfo().user) });
+  res.json({ prefs: await getProfile((await serverInfo()).user) });
 }));
 
 app.put('/api/prefs', wrap(async (req, res) => {
-  res.json({ prefs: await putProfile(serverInfo().user, req.body?.prefs ?? {}) });
+  res.json({ prefs: await putProfile((await serverInfo()).user, req.body?.prefs ?? {}) });
 }));
 
 app.post('/api/control', wrap(async (req, res) => serialWrite(async () => {
@@ -1343,6 +1343,10 @@ if (existsSync(dist)) {
 }
 
 app.listen(PORT, HOST, () => {
-  const { url, user } = serverInfo();
-  console.log(`juuku api on http://${HOST}:${PORT} -> ${url} as ${user}`);
+  console.log(`juuku api on http://${HOST}:${PORT}`);
+  // with an API key this asks Navidrome, which may not be up yet
+  serverInfo().then(
+    ({ url, user }) => console.log(`navidrome: ${url} as ${user}`),
+    (err) => console.warn(`navidrome: ${err.message}`),
+  );
 });

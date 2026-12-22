@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { ApiError, binary } from './subsonic.mjs';
+import { ApiError, binary, call } from './subsonic.mjs';
 
 // Navidrome does not fail a missing cover with a status: it answers 200 and puts a
 // subsonic error in the body. Passing that through as artwork meant the browser cached
@@ -38,4 +38,15 @@ test('binary refuses a 200 that carries an error instead of an image', async () 
     assert.equal(err.status, 502);
     return true;
   });
+});
+
+test('without an API key every call is signed with user, token and salt', async () => {
+  let params;
+  globalThis.fetch = async (url) => {
+    params = new URL(url).searchParams;
+    return new Response('{"subsonic-response":{"status":"ok"}}');
+  };
+  await call('ping');
+  for (const name of ['u', 't', 's']) assert.ok(params.get(name), `${name} is missing`);
+  assert.equal(params.has('apiKey'), false);
 });
