@@ -42,7 +42,7 @@ Configuration is environment only — nothing is baked into the image:
 | variable | meaning |
 |---|---|
 | `NAVIDROME_URL` | base URL of the Navidrome to drive, e.g. `http://navidrome:4533` |
-| `NAVIDROME_USER` | the Navidrome account Juuku signs in as — **it has to be an admin**, see below |
+| `NAVIDROME_USER` | the Navidrome account Juuku signs in as — an admin, unless `Jukebox.AdminOnly` is off, see below |
 | `NAVIDROME_PASSWORD` | that user's password |
 | `NAVIDROME_API_KEY` | optional, replaces user and password: an API key of that account, see below |
 | `HOST` / `PORT` | bind address and port inside the container (`0.0.0.0:3101`) |
@@ -72,14 +72,16 @@ own playlists. Use a dedicated account either way, and keep its password in
 
 ### An API key instead of the password
 
-Where Navidrome supports OpenSubsonic API keys, `NAVIDROME_API_KEY` replaces
-`NAVIDROME_USER` and `NAVIDROME_PASSWORD`, which are ignored when it is set. Create the
-key in Navidrome while signed in as the account Juuku should use. It can be revoked on
-its own, without changing that account's password. `Jukebox.AdminOnly` applies to the
-key's account in the same way.
+Where Navidrome supports OpenSubsonic API keys (0.65 and later), `NAVIDROME_API_KEY`
+replaces `NAVIDROME_USER` and `NAVIDROME_PASSWORD`, which are ignored when it is set.
+It can be revoked on its own, without changing that account's password, and it cannot
+sign in to Navidrome's web UI. `Jukebox.AdminOnly` applies to the key's account in the
+same way.
 
-The one difference in the app: the album total in the library is not shown, because
-Navidrome only gives it out after a password sign-in.
+In Navidrome a key belongs to a *player*, not to the account directly. Sign in to
+Navidrome's web UI as the account Juuku should use, open **Players**, open any player
+of that account (or create one), click **Generate API key** and copy the key before you
+save: Navidrome shows it only once.
 
 ### mpv and the sound card
 

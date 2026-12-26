@@ -6,7 +6,7 @@ process.env.NAVIDROME_URL = 'http://navidrome.test';
 process.env.NAVIDROME_USER = 'ignored';
 process.env.NAVIDROME_PASSWORD = 'ignored';
 process.env.NAVIDROME_API_KEY = 'secret-key';
-const { ApiError, call, nativeTotal, serverInfo } = await import('./subsonic.mjs');
+const { ApiError, call, serverInfo } = await import('./subsonic.mjs');
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -34,12 +34,6 @@ test('an API key replaces user, token and salt', async () => {
 test('a refused API key is a 401', async () => {
   stub({ status: 'failed', error: { code: 44, message: 'Invalid API key' } });
   await assert.rejects(call('ping'), (err) => err instanceof ApiError && err.status === 401);
-});
-
-test('no native total, and no password sign-in, with an API key', async () => {
-  const urls = stub({ status: 'ok' });
-  assert.equal(await nativeTotal('album'), null);
-  assert.equal(urls.length, 0);
 });
 
 test('the account name comes from the server, once, and a failure is retried', async () => {

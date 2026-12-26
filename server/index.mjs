@@ -14,7 +14,7 @@ import { createScrobbler } from './scrobble.mjs';
 import { isVolumeReset, lastVolume, loadVolume, rememberVolume, shouldAdopt } from './volume.mjs';
 import { dropDeadSockets, livePlayers, quitPlayers, socketReport, socketsShared } from './player.mjs';
 import { alphabeticalBy } from './sort.mjs';
-import { ApiError, binary, call, nativeTotal, serverInfo } from './subsonic.mjs';
+import { ApiError, binary, call, serverInfo } from './subsonic.mjs';
 
 try {
   process.loadEnvFile('.env');
@@ -1014,13 +1014,14 @@ app.get('/api/albums/:id', wrap(async (req, res) => {
   });
 }));
 
-// totals for the library tab pills; null when the server is not Navidrome
+// totals for the library tab pills; null when a lookup fails
 let counts = { at: 0, value: { albums: null, playlists: null } };
 
 app.get('/api/counts', wrap(async (_req, res) => {
   if (Date.now() - counts.at > 300_000) {
     const [albums, playlists] = await Promise.all([
-      nativeTotal('album').catch(() => null),
+      // the same full list the daily shelf shuffles, so it is usually cached already
+      allAlbums().then((all) => all.length).catch(() => null),
       call('getPlaylists')
         .then((response) => (response.playlists?.playlist ?? []).length)
         .catch(() => null),
