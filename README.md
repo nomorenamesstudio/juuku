@@ -74,8 +74,9 @@ docker run -d --name juuku -p 3101:3101 --read-only --cap-drop ALL \
 | `JUUKU_PASSWORD` | optional lock on Juuku itself. Unset means no login at all (the LAN default) |
 | `JUUKU_TRUST_PROXY` | only behind a reverse proxy: a hop count (`1`) or `loopback` |
 
-Navidrome defaults `Jukebox.AdminOnly` to true, so the Juuku account has to be an admin
-unless you set `ND_JUKEBOX_ADMINONLY=false` on the Navidrome side. That trade, and the
+We recommend a dedicated, non-admin Navidrome account for Juuku, whether it signs in
+with a password or an API key. Navidrome defaults `Jukebox.AdminOnly` to true, so set
+`ND_JUKEBOX_ADMINONLY=false` on the Navidrome side for that. That trade, and the
 rest of the threat model, is [SECURITY.md](SECURITY.md) — this is a remote for the
 room, not a website.
 

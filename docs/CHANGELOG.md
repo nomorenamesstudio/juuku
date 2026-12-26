@@ -7,6 +7,11 @@ Newest first. Tags: **Feature**, **Fix**, **Break**.
 `package.json` and the `v*` tag move together: a fix bumps the patch, a feature the
 minor, and the tag is what CI builds the published image from.
 
+## v0.9.7 — 2026-12-26
+
+- **Feature** — Juuku can sign in to Navidrome with an API key instead of a password: set `NAVIDROME_API_KEY` and leave out `NAVIDROME_USER` and `NAVIDROME_PASSWORD`. A key can be revoked on its own and can't sign in to Navidrome's web UI, so the env file no longer holds a password that opens everything. Needs Navidrome 0.65 or later; the key is generated under **Players** in Navidrome's web UI ([SETUP.md](SETUP.md#an-api-key-instead-of-the-password)). Contributed by [@Holzhaus](https://github.com/Holzhaus) in [#3](https://github.com/nomorenamesstudio/juuku/pull/3) — Juuku's first outside contribution.
+- **Fix** — the album count in the library comes from the Subsonic album list Juuku already fetches for the daily shelf, instead of Navidrome's own web API. That API needed a password sign-in, so the count would have vanished with an API key; now it shows either way, and Juuku no longer sends the password anywhere.
+
 ## v0.9.6 — 2026-11-28
 
 - **Feature** — an album names the artist on the tracks that aren't the album artist's: every track of a compilation, and a guest track ("Daft Punk feat. Robyn") on an ordinary album. Tracks by the album artist stay one line.

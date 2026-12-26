@@ -66,17 +66,21 @@ ND_JUKEBOX_ADMINONLY=false        # in Navidrome's environment, then restart it
 docker exec navidrome /app/navidrome user edit --user <user> --set-admin
 ```
 
-Juuku is fine with either — the account only needs to browse, play and manage its
-own playlists. Use a dedicated account either way, and keep its password in
-`deploy/.env` on the host (mode 600) and nowhere else.
+**We recommend a dedicated, non-admin account**, with a password or an API key alike:
+the account only needs to browse, play and manage its own playlists, so set
+`ND_JUKEBOX_ADMINONLY=false` and keep admin rights out of Juuku's credentials.
+Promoting the account works too, but then whatever is in `deploy/.env` is a full
+Navidrome admin credential. Either way keep it in `deploy/.env` on the host (mode 600)
+and nowhere else.
 
 ### An API key instead of the password
 
 Where Navidrome supports OpenSubsonic API keys (0.65 and later), `NAVIDROME_API_KEY`
 replaces `NAVIDROME_USER` and `NAVIDROME_PASSWORD`, which are ignored when it is set.
 It can be revoked on its own, without changing that account's password, and it cannot
-sign in to Navidrome's web UI. `Jukebox.AdminOnly` applies to the key's account in the
-same way.
+sign in to Navidrome's web UI. A key has every right of its account, so the
+recommendation above holds: generate it for the dedicated non-admin account, not for
+an admin.
 
 In Navidrome a key belongs to a *player*, not to the account directly. Sign in to
 Navidrome's web UI as the account Juuku should use, open **Players**, open any player
