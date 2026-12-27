@@ -7,6 +7,12 @@ Newest first. Tags: **Feature**, **Fix**, **Break**.
 `package.json` and the `v*` tag move together: a fix bumps the patch, a feature the
 minor, and the tag is what CI builds the published image from.
 
+## v0.9.8 — 2026-12-27
+
+- **Feature** — favorites can be Navidrome's own stars: set `JUUKU_FAVORITES=stars` and the heart stars the song, so a favorite in Juuku shows up as starred in Navidrome's web UI and every other client on that account, and the other way round. The app looks the same in both modes: the pinned Favorites on the Playlists page lists the starred songs, with the usual playlist page behind it. The default stays the shared `Favorites` playlist, which suits a household on one account. Asked for in [#1](https://github.com/nomorenamesstudio/juuku/issues/1).
+- **Feature** — `JUUKU_FAVORITES_MIGRATE=true` copies your favorites over once when you switch modes: playlist → stars stars every song of the playlist and then hides it, so there is one Favorites; stars → playlist adds every starred song to the playlist. Nothing is deleted, and it runs once per switch, so the flag can stay on without undoing an un-heart ([SETUP.md](SETUP.md#favorites-a-shared-playlist-or-navidrome-stars)).
+- **Fix** — Add to favorites and Remove from favorites in a track's ⋯ menu did nothing since 0.8.2: the check deciding which songs to change was the wrong way round. Only the player's heart worked.
+
 ## v0.9.7 — 2026-12-26
 
 - **Feature** — Juuku can sign in to Navidrome with an API key instead of a password: set `NAVIDROME_API_KEY` and leave out `NAVIDROME_USER` and `NAVIDROME_PASSWORD`. A key can be revoked on its own and can't sign in to Navidrome's web UI, so the env file no longer holds a password that opens everything. Needs Navidrome 0.65 or later; the key is generated under **Players** in Navidrome's web UI ([SETUP.md](SETUP.md#an-api-key-instead-of-the-password)). Contributed by [@Holzhaus](https://github.com/Holzhaus) in [#3](https://github.com/nomorenamesstudio/juuku/pull/3) — Juuku's first outside contribution.
