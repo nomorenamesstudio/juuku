@@ -115,7 +115,8 @@ export function TrackActions({
               onClick={() =>
                 run(async () => {
                   for (const song of target.songs) {
-                    if (favorite !== jbox.favoriteIds.has(song.id)) await jbox.toggleFavorite(song);
+                    // flip only the songs not yet in the target state
+                    if (favorite === jbox.favoriteIds.has(song.id)) await jbox.toggleFavorite(song);
                   }
                 }, favorite ? 'Removed from favorites' : 'Added to favorites')
               }

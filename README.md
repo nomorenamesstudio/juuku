@@ -73,6 +73,8 @@ docker run -d --name juuku -p 3101:3101 --read-only --cap-drop ALL \
 | `NAVIDROME_API_KEY` | optional, instead of the two above: an API key of that account |
 | `JUUKU_PASSWORD` | optional lock on Juuku itself. Unset means no login at all (the LAN default) |
 | `JUUKU_TRUST_PROXY` | only behind a reverse proxy: a hop count (`1`) or `loopback` |
+| `JUUKU_FAVORITES` | optional: `stars` to star songs in Navidrome instead of the shared `Favorites` playlist |
+| `JUUKU_FAVORITES_MIGRATE` | optional: `true` copies the favorites over once after switching the setting above |
 
 We recommend a dedicated, non-admin Navidrome account for Juuku, whether it signs in
 with a password or an API key. Navidrome defaults `Jukebox.AdminOnly` to true, so set

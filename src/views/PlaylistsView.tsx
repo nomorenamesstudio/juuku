@@ -3,12 +3,10 @@ import { formatTotal } from '../format';
 import { navigate } from '../router';
 import { usePlaylists } from '../usePlaylists';
 
-/** the household convention: the playlist called Favorites is pinned above the rest */
-const isFavorites = (name: string) => name.trim().toLowerCase() === 'favorites';
-
+/** the heart's Favorites (the server marks it `protected`) is pinned above the rest */
 export function PlaylistsView({ embedded = false }: { embedded?: boolean } = {}) {
   const { playlists, loading, error: readError } = usePlaylists();
-  const ordered = [...playlists].sort((a, b) => Number(isFavorites(b.name)) - Number(isFavorites(a.name)));
+  const ordered = [...playlists].sort((a, b) => Number(!!b.protected) - Number(!!a.protected));
 
   const content = (
     <>
@@ -32,7 +30,7 @@ export function PlaylistsView({ embedded = false }: { embedded?: boolean } = {})
               <span className="link-text">
                 <span className="row-title">
                   {playlist.name}
-                  {isFavorites(playlist.name) && <span className="row-pin" aria-hidden>♥</span>}
+                  {playlist.protected && <span className="row-pin" aria-hidden>♥</span>}
                 </span>
                 <span className="row-sub">
                   {playlist.songCount} {playlist.songCount === 1 ? 'track' : 'tracks'} · {formatTotal(playlist.duration ?? 0)}

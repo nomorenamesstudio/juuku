@@ -48,6 +48,8 @@ Configuration is environment only — nothing is baked into the image:
 | `HOST` / `PORT` | bind address and port inside the container (`0.0.0.0:3101`) |
 | `JUUKU_PASSWORD` | optional shared password; unset means no login at all |
 | `JUUKU_TRUST_PROXY` | only when a proxy is in front: a hop count (`1`) or `loopback`. See below |
+| `JUUKU_FAVORITES` | optional: `stars` makes the heart star songs in Navidrome instead of filling the shared `Favorites` playlist. See below |
+| `JUUKU_FAVORITES_MIGRATE` | optional: `true` copies the favorites to the new mode once, on the next start after a switch. See below |
 | `NODE_EXTRA_CA_CERTS` | optional, for a Navidrome behind a private CA |
 
 ### The Navidrome account, and `Jukebox.AdminOnly`
@@ -86,6 +88,34 @@ In Navidrome a key belongs to a *player*, not to the account directly. Sign in t
 Navidrome's web UI as the account Juuku should use, open **Players**, open any player
 of that account (or create one), click **Generate API key** and copy the key before you
 save: Navidrome shows it only once.
+
+### Favorites: a shared playlist or Navidrome stars
+
+By default the heart adds a track to a playlist called `Favorites` in Navidrome, which
+Juuku creates on the first heart. That suits a household sharing one account: it is one
+list for the room, and any client can play it.
+
+`JUUKU_FAVORITES=stars` stars the song instead, the way Navidrome's web UI and most
+clients do, so a heart in Juuku shows up as a starred song everywhere else, and the
+other way round. Stars belong to the account Juuku signs in as, so this fits best
+when that is your own account. The app looks the same in both modes: the pinned
+Favorites on the Playlists page now lists the starred songs.
+
+Switching modes leaves the favorites you already have where they were, unless you
+also set `JUUKU_FAVORITES_MIGRATE=true`. Then the next start copies them over once:
+
+- **playlist → stars** stars every song of the `Favorites` playlist, then hides that
+  playlist in Juuku, so there is one Favorites. It stays in Navidrome untouched;
+  delete it there once you don't need it.
+- **stars → playlist** adds every starred song to the `Favorites` playlist (creating
+  it if needed). Stars are left as they are.
+
+The copy runs once per switch, recorded in `favorites.json` in the data directory,
+so the flag can stay on: a song you un-heart afterwards stays un-hearted. Forgot the
+flag at the switch? Turn it on later and the next start still copies once. Without
+the flag, an old `Favorites` playlist shows as an ordinary playlist under the pinned
+one. The log says what was copied, e.g. `favorites: starred 12 songs from the
+Favorites playlist`.
 
 ### mpv and the sound card
 

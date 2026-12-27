@@ -14,6 +14,7 @@ import { createScrobbler } from './scrobble.mjs';
 import { isVolumeReset, lastVolume, loadVolume, rememberVolume, shouldAdopt } from './volume.mjs';
 import { dropDeadSockets, livePlayers, quitPlayers, socketReport, socketsShared } from './player.mjs';
 import { alphabeticalBy } from './sort.mjs';
+import { createFavoritesMigration } from './favorites-migrate.mjs';
 import { ApiError, binary, call, serverInfo } from './subsonic.mjs';
 
 try {
@@ -26,6 +27,11 @@ const PORT = Number(process.env.PORT ?? 3101);
 // HOST=0.0.0.0 serves the built app to the LAN (see .env)
 const HOST = process.env.HOST ?? '127.0.0.1';
 const FAVORITES_PLAYLIST = 'Favorites';
+// JUUKU_FAVORITES=stars: the heart stars the song in Navidrome, so every client of that
+// account sees it. Anything else keeps the shared "Favorites" playlist.
+const FAVORITES_MODE = process.env.JUUKU_FAVORITES?.trim() === 'stars' ? 'stars' : 'playlist';
+// copy the favorites across once after a switch of JUUKU_FAVORITES (favorites-migrate.mjs)
+const FAVORITES_MIGRATE = ['true', '1', 'yes'].includes(process.env.JUUKU_FAVORITES_MIGRATE?.trim().toLowerCase());
 
 // Optional shared password (JUUKU_PASSWORD). Unset means no auth, which is the
 // LAN-only default documented in SECURITY.md.
@@ -218,6 +224,11 @@ const recentPlaylists = [];
  */
 const DATA_DIR = process.env.JUUKU_DATA_DIR ?? '.data';
 const RECENT_FILE = join(DATA_DIR, 'recent.json');
+const favoritesMigration = createFavoritesMigration({
+  file: join(DATA_DIR, 'favorites.json'),
+  call,
+  playlistName: FAVORITES_PLAYLIST,
+});
 const recentAlbums = [];
 /**
  * The tracks that came from a playlist, so their rows go to the playlist history and an
@@ -314,8 +325,8 @@ async function notePlaylist(id) {
   const known = recentPlaylists.find((entry) => entry.id === id);
   let name = known?.name ?? null;
   if (!name) {
-    const response = await call('getPlaylists').catch(() => null);
-    name = (response?.playlists?.playlist ?? []).find((entry) => entry.id === id)?.name ?? null;
+    const live = await listPlaylists().catch(() => []);
+    name = live.find((entry) => entry.id === id)?.name ?? null;
   }
   if (!name) return;
   recentPlaylists.splice(
@@ -948,8 +959,7 @@ app.get('/api/albums', wrap(async (req, res) => {
 /** The played playlists, in the order they were played, without the deleted ones. */
 async function recentPlaylistsPayload() {
   if (recentPlaylists.length === 0) return [];
-  const response = await call('getPlaylists').catch(() => null);
-  const live = response?.playlists?.playlist ?? [];
+  const live = await listPlaylists().catch(() => []);
   const byId = new Map(live.map((entry) => [entry.id, entry]));
   const byName = new Map(live.map((entry) => [entry.name, entry]));
 
@@ -962,7 +972,9 @@ async function recentPlaylistsPayload() {
         ? playlistMeta(resolved.entry)
         : { ...resolved.missing, songCount: 0, duration: 0, missing: true };
     })
-    .filter(Boolean);
+    // two logged rows can land on one playlist: the old Favorites, hidden after its
+    // copy to stars, resolves by name to the starred one
+    .filter((entry, index, all) => entry && all.findIndex((other) => other?.id === entry.id) === index);
 }
 
 /**
@@ -1022,8 +1034,8 @@ app.get('/api/counts', wrap(async (_req, res) => {
     const [albums, playlists] = await Promise.all([
       // the same full list the daily shelf shuffles, so it is usually cached already
       allAlbums().then((all) => all.length).catch(() => null),
-      call('getPlaylists')
-        .then((response) => (response.playlists?.playlist ?? []).length)
+      listPlaylists()
+        .then((all) => all.length)
         .catch(() => null),
     ]);
     counts = { at: Date.now(), value: { albums, playlists } };
@@ -1217,20 +1229,49 @@ const playlistMeta = (entry) => ({
   created: entry.created,
   changed: entry.changed,
   // the heart button owns this one; deleting it would orphan every favourite
-  protected: entry.name === FAVORITES_PLAYLIST,
+  protected: entry.id === STARRED_ID || (FAVORITES_MODE === 'playlist' && entry.name === FAVORITES_PLAYLIST),
 });
 
+// With JUUKU_FAVORITES=stars the starred songs are one more playlist under this id, so
+// the app shows them on the same page the Favorites playlist gets in the default mode.
+const STARRED_ID = 'starred';
+const isStarred = (id) => FAVORITES_MODE === 'stars' && id === STARRED_ID;
+
+/** Navidrome's starred songs, shaped like a Subsonic playlist. */
+async function starredPlaylist() {
+  const entry = (await call('getStarred2')).starred2?.song ?? [];
+  return {
+    id: STARRED_ID,
+    name: FAVORITES_PLAYLIST,
+    songCount: entry.length,
+    duration: entry.reduce((sum, item) => sum + (item.duration ?? 0), 0),
+    // the newest star with art: not every file carries a cover
+    coverArt: entry.find((item) => item.coverArt)?.coverArt,
+    entry,
+  };
+}
+
+/** Navidrome's playlists, with the starred one first in stars mode. */
+async function listPlaylists() {
+  const real = (await call('getPlaylists')).playlists?.playlist ?? [];
+  if (FAVORITES_MODE !== 'stars') return real;
+  const { entry: _songs, ...starred } = await starredPlaylist();
+  // the old Favorites playlist, once its songs were copied to stars
+  const hidden = favoritesMigration.hidden();
+  return [starred, ...real.filter((entry) => entry.id !== hidden)];
+}
+
+async function readPlaylist(id) {
+  return isStarred(id) ? starredPlaylist() : (await call('getPlaylist', { id })).playlist;
+}
+
 app.get('/api/playlists', wrap(async (_req, res) => {
-  const response = await call('getPlaylists');
-  res.json({ playlists: (response.playlists?.playlist ?? []).map(playlistMeta) });
+  res.json({ playlists: (await listPlaylists()).map(playlistMeta) });
 }));
 
 app.get('/api/playlists/:id', wrap(async (req, res) => {
-  const response = await call('getPlaylist', { id: req.params.id });
-  res.json({
-    playlist: playlistMeta(response.playlist),
-    songs: (response.playlist.entry ?? []).map(song),
-  });
+  const playlist = await readPlaylist(req.params.id);
+  res.json({ playlist: playlistMeta(playlist), songs: (playlist.entry ?? []).map(song) });
 }));
 
 app.post('/api/playlists', wrap(async (req, res) => {
@@ -1244,15 +1285,16 @@ app.post('/api/playlists', wrap(async (req, res) => {
 app.post('/api/playlists/:id/songs', wrap(async (req, res) => {
   const ids = req.body?.ids;
   if (!Array.isArray(ids) || ids.length === 0) throw badRequest('ids must be a non-empty array');
-  await call('updatePlaylist', { playlistId: req.params.id, songIdToAdd: ids }, { repeat: ['songIdToAdd'] });
-  const response = await call('getPlaylist', { id: req.params.id });
-  res.json({ playlist: playlistMeta(response.playlist), songs: (response.playlist.entry ?? []).map(song) });
+  if (isStarred(req.params.id)) await call('star', { id: ids }, { repeat: ['id'] });
+  else await call('updatePlaylist', { playlistId: req.params.id, songIdToAdd: ids }, { repeat: ['songIdToAdd'] });
+  const playlist = await readPlaylist(req.params.id);
+  res.json({ playlist: playlistMeta(playlist), songs: (playlist.entry ?? []).map(song) });
 }));
 
 app.delete('/api/playlists/:id', wrap(async (req, res) => {
-  const response = await call('getPlaylist', { id: req.params.id }).catch(() => null);
-  const name = response?.playlist?.name;
-  if (name === FAVORITES_PLAYLIST) {
+  const playlist = await readPlaylist(req.params.id).catch(() => null);
+  const name = playlist?.name;
+  if (playlist && playlistMeta(playlist).protected) {
     throw new ApiError(409, `“${FAVORITES_PLAYLIST}” is where the heart saves tracks - it can’t be deleted`);
   }
   await call('deletePlaylist', { id: req.params.id });
@@ -1262,14 +1304,17 @@ app.delete('/api/playlists/:id', wrap(async (req, res) => {
 // the index is resolved here and the write follows, so two devices removing at once
 // used to resolve the same index and delete the same slot twice
 app.delete('/api/playlists/:id/songs/:songId', wrap(async (req, res) => serialWrite(async () => {
-  const response = await call('getPlaylist', { id: req.params.id });
-  const songs = (response.playlist.entry ?? []).map(song);
-  const index = songs.findIndex((entry) => entry.id === req.params.songId);
-  if (index >= 0) {
-    await call('updatePlaylist', { playlistId: req.params.id, songIndexToRemove: index });
+  if (isStarred(req.params.id)) {
+    await call('unstar', { id: req.params.songId });
+  } else {
+    const songs = ((await readPlaylist(req.params.id)).entry ?? []).map(song);
+    const index = songs.findIndex((entry) => entry.id === req.params.songId);
+    if (index >= 0) {
+      await call('updatePlaylist', { playlistId: req.params.id, songIndexToRemove: index });
+    }
   }
-  const after = await call('getPlaylist', { id: req.params.id });
-  res.json({ playlist: playlistMeta(after.playlist), songs: (after.playlist.entry ?? []).map(song) });
+  const after = await readPlaylist(req.params.id);
+  res.json({ playlist: playlistMeta(after), songs: (after.entry ?? []).map(song) });
 })));
 
 // ----------------------------------------------------------------- favourites
@@ -1280,10 +1325,14 @@ async function findFavoritesPlaylist() {
 }
 
 async function favoritesPayload() {
+  if (FAVORITES_MODE === 'stars') {
+    const { entry } = await starredPlaylist();
+    return { mode: FAVORITES_MODE, playlistId: STARRED_ID, songs: entry.map(song) };
+  }
   const playlist = await findFavoritesPlaylist();
-  if (!playlist) return { playlistId: null, songs: [] };
+  if (!playlist) return { mode: FAVORITES_MODE, playlistId: null, songs: [] };
   const response = await call('getPlaylist', { id: playlist.id });
-  return { playlistId: playlist.id, songs: (response.playlist.entry ?? []).map(song) };
+  return { mode: FAVORITES_MODE, playlistId: playlist.id, songs: (response.playlist.entry ?? []).map(song) };
 }
 
 app.get('/api/favorites', wrap(async (_req, res) => {
@@ -1293,6 +1342,11 @@ app.get('/api/favorites', wrap(async (_req, res) => {
 app.post('/api/favorites', wrap(async (req, res) => {
   const ids = req.body?.ids;
   if (!Array.isArray(ids) || ids.length === 0) throw badRequest('ids must be a non-empty array');
+
+  if (FAVORITES_MODE === 'stars') {
+    await call('star', { id: ids }, { repeat: ['id'] });
+    return res.json(await favoritesPayload());
+  }
 
   const { playlistId, songs: existing } = await favoritesPayload();
   const known = new Set(existing.map((entry) => entry.id));
@@ -1310,6 +1364,10 @@ app.post('/api/favorites', wrap(async (req, res) => {
 // same read-then-write pair as the playlist rows: the heart is one playlist, so two
 // deletes racing here lose a different track than the one that was asked for
 app.delete('/api/favorites/:id', wrap(async (req, res) => serialWrite(async () => {
+  if (FAVORITES_MODE === 'stars') {
+    await call('unstar', { id: req.params.id });
+    return res.json(await favoritesPayload());
+  }
   const { playlistId, songs } = await favoritesPayload();
   const index = songs.findIndex((entry) => entry.id === req.params.id);
   if (playlistId && index >= 0) {
@@ -1345,9 +1403,29 @@ if (existsSync(dist)) {
 
 app.listen(PORT, HOST, () => {
   console.log(`juuku api on http://${HOST}:${PORT}`);
+  if (FAVORITES_MODE === 'stars') console.log('favorites: Navidrome stars (JUUKU_FAVORITES=stars)');
   // with an API key this asks Navidrome, which may not be up yet
   serverInfo().then(
     ({ url, user }) => console.log(`navidrome: ${url} as ${user}`),
     (err) => console.warn(`navidrome: ${err.message}`),
   );
+  void syncFavorites();
 });
+
+/** Records the favorites mode of this start and runs the one-time copy if asked for. */
+async function syncFavorites(attempt = 1) {
+  try {
+    const { user } = await serverInfo();
+    const copied = await favoritesMigration.run({ user, mode: FAVORITES_MODE, migrate: FAVORITES_MIGRATE });
+    if (copied !== null) {
+      const songs = copied === 1 ? 'song' : 'songs';
+      console.log(FAVORITES_MODE === 'stars'
+        ? `favorites: starred ${copied} ${songs} from the ${FAVORITES_PLAYLIST} playlist`
+        : `favorites: added ${copied} starred ${songs} to the ${FAVORITES_PLAYLIST} playlist`);
+    }
+  } catch (err) {
+    // Navidrome may still be starting next to us: try again for a few minutes
+    if (attempt >= 10) return console.warn(`favorites: copy not done, ${err.message}`);
+    setTimeout(() => void syncFavorites(attempt + 1), 30_000).unref();
+  }
+}

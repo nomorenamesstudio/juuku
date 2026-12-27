@@ -37,9 +37,9 @@ With `JUUKU_PASSWORD` set, every route below except `/api/session`, `/api/login`
 | GET | `/api/prefs` | This account's preferences (lyrics settings, recent searches, library sort) |
 | PUT | `/api/prefs` | Merge preferences; unknown keys and wrong shapes are dropped |
 | GET | `/api/lyrics/:id` | Synced or plain lyrics for a song |
-| GET | `/api/favorites` | The `Favorites` playlist as songs |
-| POST | `/api/favorites` | Add songs to it (`{ ids: string[] }`, deduped) |
-| DELETE | `/api/favorites/:songId` | Remove one song from it |
+| GET | `/api/favorites` | The favorite songs: the `Favorites` playlist, or the starred songs |
+| POST | `/api/favorites` | Add songs (`{ ids: string[] }`, deduped) |
+| DELETE | `/api/favorites/:songId` | Remove one song |
 | GET | `/api/cover/:id?size=300` | Cover art proxy (cached a day). `size` is clamped to 16–1200 |
 
 ### `GET /api/home?day=YYYY-MM-DD`
@@ -124,7 +124,9 @@ Body: `{ action, index?, offset?, ids?, gain? }`, returns the new `status`.
 
 ### `GET/POST/DELETE /api/favorites`
 
-The playlist is created lazily on the first favorite and named `Favorites`; the API dedupes on add and removes by song id (resolving the playlist index server-side). Responses are always the whole playlist: `{ playlistId, songs }`.
+The playlist is created lazily on the first favorite and named `Favorites`; the API dedupes on add and removes by song id (resolving the playlist index server-side). Responses are always the whole list: `{ mode, playlistId, songs }`, with `mode` `playlist`.
+
+With `JUUKU_FAVORITES=stars`, `mode` is `stars` and `playlistId` is `starred`: add is Subsonic `star`, remove is `unstar`, and the list is `getStarred2`'s songs. The same songs are a virtual playlist for the `/api/playlists` routes: `GET /api/playlists` lists a protected `Favorites` with id `starred` first, adding songs to it stars them, removing one unstars it, and deleting it answers 409. A real `Favorites` playlist is then an ordinary, deletable playlist, or left out of the list once `JUUKU_FAVORITES_MIGRATE` copied it to stars.
 
 ## Upstream mapping
 
@@ -134,4 +136,4 @@ Everything maps 1:1 onto Subsonic's only jukebox endpoint, `GET /rest/jukeboxCon
 - With `Jukebox.AdminOnly` (the default) only admin users may control it. Otherwise Navidrome refuses with "Jukebox is admin only".
 - Only one playback device exists in practice: `GetDeviceForUser` always returns the default device, so a queue is global, not per user.
 
-Also used: `ping` (health), `search3` (search), `getAlbumList2` / `getAlbum` / `getArtists` / `getArtist` (library browsing), `getCoverArt` (art proxy), `getLyricsBySongId` (lyrics), `createPlaylist` / `updatePlaylist` / `getPlaylists` / `getPlaylist` (favorites).
+Also used: `ping` (health), `search3` (search), `getAlbumList2` / `getAlbum` / `getArtists` / `getArtist` (library browsing), `getCoverArt` (art proxy), `getLyricsBySongId` (lyrics), `createPlaylist` / `updatePlaylist` / `getPlaylists` / `getPlaylist` (favorites), or `star` / `unstar` / `getStarred2` with `JUUKU_FAVORITES=stars`.
